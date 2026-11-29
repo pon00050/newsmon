@@ -114,3 +114,28 @@ def test_robots_5xx_disallows_and_cache_expires(fixture_server):
     assert rc.allowed(fixture_server.url("/x"))[0] is False
     clock.advance(hours=25)
     assert rc.allowed(fixture_server.url("/x"))[0] is True
+
+
+def test_robots_unreachable_is_retried_within_minutes_not_a_day(fixture_server):
+    # a long-running process (collect --loop, web UI) must not lose a host for 24 h to one failed robots.txt fetch
+    fixture_server.route("/robots.txt", Resp(status=503), Resp(body=b"User-agent: *\nAllow: /\n"))
+    clock = FrozenClock()
+    rc = RobotsCache(fetcher(fixture_server), UA, clock=clock)
+    ok, status = rc.allowed(fixture_server.url("/x"))
+    assert ok is False and status.startswith("unreachable") and "503" in status
+    clock.advance(minutes=3)
+    assert rc.allowed(fixture_server.url("/x"))[0] is False
+    assert len(fixture_server.requests_for("/robots.txt")) == 1  # still one fetch per host within a cycle
+    clock.advance(minutes=2)
+    assert rc.allowed(fixture_server.url("/x")) == (True, "200")
+    assert len(fixture_server.requests_for("/robots.txt")) == 2
+
+
+def test_robots_200_keeps_the_daily_cache(fixture_server):
+    fixture_server.route("/robots.txt", Resp(body=b"User-agent: *\nDisallow: /x\n"), Resp(body=b"User-agent: *\nAllow: /\n"))
+    clock = FrozenClock()
+    rc = RobotsCache(fetcher(fixture_server), UA, clock=clock)
+    assert rc.allowed(fixture_server.url("/x")) == (False, "200")
+    clock.advance(hours=23)
+    assert rc.allowed(fixture_server.url("/x")) == (False, "200")
+    assert len(fixture_server.requests_for("/robots.txt")) == 1

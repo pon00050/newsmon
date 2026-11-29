@@ -15,6 +15,18 @@
   were judged correct, and most wrong merges were one source's templated bulletins. A source's own
   follow-up counts as a development unless it is all but a reissue (under 10% new headline features): on the same copy,
   wire updates with far more overlap still carried news, so the label errs toward 진전.
+- **An unreachable robots.txt no longer blocks a host for a day, and is no longer reported as a refusal.** When
+  robots.txt cannot be read (network error, 5xx, or a body cut off), newsmon still does not fetch the feed (RFC 9309), but
+  it now tries robots.txt again after 4 minutes instead of keeping the failure for `robots_cache_hours` (24): in
+  `collect --loop` and the web UI, one network error used to stop all of that host's feeds for a day. The poll error
+  stays class `robots`, but its detail now reads `robots.txt unreachable (<status>, <class>, <error>); feed not fetched`
+  instead of `robots.txt disallows (io)`, which read as the publisher's refusal. Found in a two-day public-feed run from
+  GitHub Actions runners: all 85 robots errors were unreachable robots.txt files, none a refusal; six feeds lost 3.5–12%
+  of polls that way (each failure cost only one cycle there, because every cycle was a new process), and one host failed
+  almost every time.
+- **Example profile comment:** 탄도미사일 also mis-tags (a Saudi missile interception was tagged 한반도 in the same run);
+  the comment records it. The keyword is kept for now: a precise fix needs topics that can require
+  two keywords together.
 - **Example profile: 한반도 no longer matches a bare 미사일.** Topic keywords match as substrings of title, description
   and body, so 미사일 tagged Russian, US and Indonesian weapons stories 한반도 and lifted them to 보고 (4 of 18 flagged
   items in a 1,285-article public-feed run). It is replaced by 탄도미사일, which in that run occurred only in North Korea

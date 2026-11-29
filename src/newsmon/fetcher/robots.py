@@ -3,7 +3,10 @@
 Not urllib.robotparser: it normalises the path and mishandles rules containing '?' (ACQUISITION_METHODS §3).
 - longest match wins; on a tie, Allow wins; '*' wildcard and '$' end anchor;
 - 4xx for robots.txt = no rules (allow all); 5xx or unreachable = disallow all;
-- rules for our product token win over '*'; the cache is re-checked after `cache_hours`.
+- rules for our product token win over '*'; the cache is re-checked after `cache_hours`;
+- an unreachable robots.txt still disallows all, but is fetched again after `UNREACHABLE_RETRY` rather than kept for
+  `cache_hours`: in a long-running process (`collect --loop`, the web UI) one network error would otherwise block the
+  host's feeds for a day. Its status starts with `unreachable` and names the error, so it is not read as a refusal.
 """
 from __future__ import annotations
 
@@ -15,6 +18,8 @@ from urllib.parse import urlsplit
 from newsmon.domain.ports import Clock, HttpFetcher, SystemClock
 
 Rules = list[tuple[bool, str]]
+# Shorter than any poll interval (min_poll_seconds >= 300), so the next cycle tries again; still one fetch per host per cycle.
+UNREACHABLE_RETRY = timedelta(minutes=4)
 
 
 def parse_robots(text: str) -> dict[str, Rules]:
@@ -68,6 +73,7 @@ class _Entry:
     groups: dict[str, Rules] | None  # None = disallow all
     fetched: datetime
     status: str
+    reachable: bool = True  # False: robots.txt could not be read; disallow all, retried after UNREACHABLE_RETRY
 
 
 class RobotsCache:
@@ -84,7 +90,7 @@ class RobotsCache:
         origin = f"{p.scheme}://{p.netloc}"
         now = self.clock.now()
         e = self._cache.get(origin)
-        if e is None or now - e.fetched >= self.ttl:
+        if e is None or now - e.fetched >= (self.ttl if e.reachable else min(self.ttl, UNREACHABLE_RETRY)):
             e = self._load(origin, now)
             self._cache[origin] = e
         if e.groups is None:
@@ -100,4 +106,6 @@ class RobotsCache:
             return _Entry(None, now, "ssrf_blocked")
         if r.status is not None and 400 <= r.status < 500:
             return _Entry({}, now, str(r.status))
-        return _Entry(None, now, str(r.status) if r.status else (r.error_class or "unreachable"))
+        # 5xx, a network error, or a 200 whose body could not be read (oversize, cut off): undefined, so disallow all
+        cause = ", ".join(x for x in (str(r.status) if r.status else "", r.error_class or "", r.error_detail or "") if x)
+        return _Entry(None, now, f"unreachable ({cause or 'no response'})", reachable=False)

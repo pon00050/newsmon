@@ -124,6 +124,8 @@ class FeedConnector:
             if not ok:
                 if status == "ssrf_blocked":  # the host itself is refused; say so rather than blaming robots.txt
                     return error(ErrorClass.SSRF_BLOCKED, "destination address refused")
+                if status.startswith("unreachable"):  # not a refusal: robots.txt could not be read (RFC 9309: disallow)
+                    return error(ErrorClass.ROBOTS, f"robots.txt {status}; feed not fetched")
                 return error(ErrorClass.ROBOTS, f"robots.txt disallows ({status})")
         r = self.fetcher.get(self.url, etag=self.etag, last_modified=self.last_modified)
         if r.status == 304:
