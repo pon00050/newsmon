@@ -137,3 +137,22 @@ def test_parse_maps_entries():
     items = c.parse(raw_unit("u", (FEEDS / "bbc_world.xml").read_bytes(), FrozenClock().now()))
     assert len(items) == 5 and all(i.raw_sha256 and i.parser.startswith("feedparser") for i in items)
     assert any(i.url and "?at_medium" in i.url for i in items)  # canonicalisation happens in normalise, not here
+
+
+class _Robots:
+    def __init__(self, status):
+        self.status = status
+
+    def allowed(self, url):
+        return False, self.status
+
+
+@pytest.mark.parametrize("status, detail", [
+    ("200", "robots.txt disallows (200)"),
+    ("unreachable (io, ConnectError)", "robots.txt unreachable (io, ConnectError); feed not fetched"),
+])
+def test_robots_refusal_and_unreachable_robots_txt_are_told_apart(status, detail):
+    c = FeedConnector(source_key="s", url="http://x.invalid/", licence_snapshot="{}", fetcher=None, robots=_Robots(status),
+                      clock=FrozenClock())
+    r = c.poll()
+    assert r.error_class == "robots" and r.error_detail == detail
