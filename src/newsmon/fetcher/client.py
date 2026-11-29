@@ -133,4 +133,6 @@ class HttpxFetcher:
             err = "http_5xx"
         elif 400 <= status < 500:
             err = "http_4xx"
-        return FetchResponse(status, bytes(body), hdrs, error_class=err, final_url=url)
+        # the status in the detail too: a feed incident's text shows class and detail, and a bare "http_4xx:" says nothing
+        return FetchResponse(status, bytes(body), hdrs, error_class=err, error_detail=f"HTTP {status}" if err else None,
+                             final_url=url)

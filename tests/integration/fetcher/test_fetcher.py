@@ -77,6 +77,13 @@ def test_one_request_per_host(fixture_server):
     assert ra.end <= rb.start or rb.end <= ra.start, "two requests to one host overlapped"
 
 
+@pytest.mark.parametrize("status, cls", [(403, "http_4xx"), (429, "rate_limited"), (503, "http_5xx")])
+def test_http_errors_name_the_status(fixture_server, status, cls):
+    # a feed incident's text is "<class>: <detail>"; without the status a 403 read as a bare "http_4xx:"
+    r = fetcher(fixture_server).get(fixture_server.route(f"/e{status}", Resp(status=status)))
+    assert (r.status, r.error_class, r.error_detail) == (status, cls, f"HTTP {status}")
+
+
 @pytest.mark.req("NFR-06")
 def test_size_and_time_caps(fixture_server):
     big = fixture_server.route("/big", Resp(body=b"x" * (11 * 1024 * 1024)))

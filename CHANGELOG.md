@@ -25,8 +25,10 @@
   of polls that way (each failure cost only one cycle there, because every cycle was a new process), and one host failed
   almost every time.
 - **Example profile comment:** 탄도미사일 also mis-tags (a Saudi missile interception was tagged 한반도 in the same run);
-  the comment records it. The keyword is kept for now: a precise fix needs topics that can require
-  two keywords together.
+  the comment records it. The keyword is kept: it raises the score of North Korea stories (in an earlier run, two
+  fell from 보고 to 검토 without it), and a precise fix needs topics that can require two keywords together.
+- **HTTP errors name their status.** A 4xx, 429 or 5xx response now carries the detail `HTTP <status>`, so a feed
+  incident reads `http_4xx: HTTP 403` instead of a bare `http_4xx:`.
 - **Example profile: 한반도 no longer matches a bare 미사일.** Topic keywords match as substrings of title, description
   and body, so 미사일 tagged Russian, US and Indonesian weapons stories 한반도 and lifted them to 보고 (4 of 18 flagged
   items in a 1,285-article public-feed run). It is replaced by 탄도미사일, which in that run occurred only in North Korea

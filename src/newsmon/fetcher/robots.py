@@ -107,5 +107,6 @@ class RobotsCache:
         if r.status is not None and 400 <= r.status < 500:
             return _Entry({}, now, str(r.status))
         # 5xx, a network error, or a 200 whose body could not be read (oversize, cut off): undefined, so disallow all
-        cause = ", ".join(x for x in (str(r.status) if r.status else "", r.error_class or "", r.error_detail or "") if x)
+        detail = "" if (r.error_detail or "").startswith("HTTP ") else (r.error_detail or "")  # the status is already named
+        cause = ", ".join(x for x in (str(r.status) if r.status else "", r.error_class or "", detail) if x)
         return _Entry(None, now, f"unreachable ({cause or 'no response'})", reachable=False)
